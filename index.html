@@ -30,8 +30,8 @@ main{padding:16px}
 h2{font:800 26px/1.1 var(--cond);margin:22px 0 10px;text-transform:uppercase;letter-spacing:.02em}
 h3{font-size:18px;margin:0}
 .mute{color:var(--mute);font-size:14px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#1d1f23;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
-nav a{display:flex;align-items:center;justify-content:center;padding:10px 4px;min-height:60px;color:var(--mute);text-decoration:none;font:700 19px/1 var(--cond)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#1d1f23;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav a{display:flex;align-items:center;justify-content:center;padding:10px 2px;min-height:60px;color:var(--mute);text-decoration:none;font:700 18px/1 var(--cond)}
 nav a svg{width:24px;height:24px}
 nav a.on{color:var(--acc)}
 .view{display:none}.view.on{display:block}
@@ -138,6 +138,12 @@ pre{background:var(--soft);border-radius:4px;padding:12px;white-space:pre-wrap;f
 .mst div{background:var(--soft);border-radius:4px;padding:8px}.mst b{display:block;font:700 26px/1 var(--cond)}.mst span{font-size:12px;color:var(--mute)}
 .mrow{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
 .mrow b{flex:1;font-weight:600}
+.pl{padding:12px 14px}
+.pl.cur{border-color:var(--acc)}
+.pl h3{font:800 22px/1.1 var(--cond);text-transform:uppercase;letter-spacing:.02em}
+.pli{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.pli span:first-child{flex:1}
+.pli b{font:700 20px/1 var(--cond);min-width:70px;text-align:right}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -173,6 +179,13 @@ pre{background:var(--soft);border-radius:4px;padding:12px;white-space:pre-wrap;f
   </div>
   <button class="btn big acc" id="saveSes">Sessie opslaan</button>
   <p class="mute">Na opslaan zet de app het voorstel voor je volgende sessie klaar: gehaald +2,5 kg, niet gehaald zelfde gewicht, te zwaar −2,5 kg.</p>
+</section>
+
+<!-- PLAN -->
+<section class="view" id="v-plan">
+  <div id="pcoach"></div>
+  <h2>Komende sessies</h2>
+  <div id="plist"></div>
 </section>
 
 <!-- DASHBOARD -->
@@ -242,7 +255,8 @@ pre{background:var(--soft);border-radius:4px;padding:12px;white-space:pre-wrap;f
 
 <nav id="nav">
   <a href="#training" data-v="training">Log</a>
-  <a href="#dashboard" data-v="dashboard">Dashboard</a>
+  <a href="#plan" data-v="plan">Plan</a>
+  <a href="#dashboard" data-v="dashboard">Stats</a>
   <a href="#logboek" data-v="logboek">Logs</a>
   <a href="#instellingen" data-v="instellingen">Meer</a>
 </nav>
@@ -289,7 +303,8 @@ function status(cls,m){const s=$('#status');s.className='st '+cls;s.querySelecto
 function newDraft(){
   openEx.clear();
   const plan=(settings.plans&&settings.plans.length&&settings.plans[0].items)?settings.plans[0].items:(settings.plan&&settings.plan.length)?settings.plan:[];
-  draft={date:today(),knee:!!settings.kneeOk,warm:false,cardio:'',notes:'',ex:plan.map(p=>({n:p.n,w:p.w,s:p.s,r:p.r,done:[],res:null,manual:false}))};
+  const fromPlans=!!(settings.plans&&settings.plans.length&&settings.plans[0].items);
+  draft={date:today(),knee:!!settings.kneeOk,warm:false,cardio:'',notes:'',planIdx:fromPlans?0:null,ex:plan.map(p=>({n:p.n,w:p.w,s:p.s,r:p.r,done:[],res:null,manual:false}))};
   saveDraft();
 }
 function saveDraft(){ls.set('draft',draft)}
@@ -306,8 +321,8 @@ function renderTraining(){
   $('#d-cardio').value=draft.cardio;$('#d-notes').value=draft.notes;
   $('#warm').innerHTML=draft.knee?`<div class="card ex ${draft.warm?'done':''}"><div class="exr"><button class="cb ${draft.warm?'on':''}" id="d-warm" aria-label="Warming-up afvinken"></button><span class="exn">Fietsen<small>warming-up</small></span><span class="exw">5 min</span></div></div>`:'';
   renderPhysio();
-  const ps=settings.plans||[];$('#planinfo').innerHTML=ps.length?`<div class="card row" style="padding:10px 14px"><span class="sp">Geplande sessie 1 van ${ps.length}${ps[0].label?' · '+esc(ps[0].label):''}</span><button class="btn sm" id="showPlans">Bekijk planning</button></div>`:'';
-  const co=settings.coach;$('#coach').innerHTML=co&&co.text?`<details class="card"><summary style="cursor:pointer;min-height:32px;font-weight:600">Advies van je coach${co.date?' ('+esc(dshort(co.date))+')':''}</summary><p style="white-space:pre-wrap;margin:8px 0 0">${esc(co.text)}</p></details>`:'';
+  const ps=settings.plans||[];$('#planinfo').innerHTML=ps.length?`<div class="card row" style="padding:10px 14px"><span class="sp">${draft.planIdx!=null&&ps[draft.planIdx]?'Geplande sessie '+(draft.planIdx+1)+' van '+ps.length+(ps[draft.planIdx].label?' · '+esc(ps[draft.planIdx].label):''):ps.length+' geplande sessies'}</span><a class="btn sm" href="#plan" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Bekijk planning</a></div>`:'';
+  const co=null;$('#coach').innerHTML=co&&co.text?`<details class="card"><summary style="cursor:pointer;min-height:32px;font-weight:600">Advies van je coach${co.date?' ('+esc(dshort(co.date))+')':''}</summary><p style="white-space:pre-wrap;margin:8px 0 0">${esc(co.text)}</p></details>`:'';
   const L=$('#exlist');
   if(!draft.ex.length){L.innerHTML=`<div class="card mute">Nog geen oefeningen. ${loaded?'Voeg er een toe.':'Plan wordt geladen…'}</div>`}
   else L.innerHTML=draft.ex.map((e,i)=>exCard(e,i)).join('');
@@ -427,7 +442,7 @@ async function saveSession(){
   const btn=$('#saveSes');btn.disabled=true;btn.textContent='Opslaan…';
   const next=suggest(draft.ex.map(e=>({n:e.n,w:e.w,s:e.s,r:e.r,res:e.res||(e.done.some(x=>x!=null)?'fail':null)})));
   await putSession(newId(draft.date),data);
-  if(settings.plans&&settings.plans.length){const rest=settings.plans.slice(1);await saveSettings({plans:rest,plan:rest.length?rest[0].items:next})}else await saveSettings({plan:next});
+  if(settings.plans&&settings.plans.length&&draft.planIdx!=null){const rest=settings.plans.filter((_,i)=>i!==draft.planIdx);await saveSettings({plans:rest,plan:rest.length?rest[0].items:next})}else await saveSettings({plan:next});
   btn.disabled=false;btn.textContent='Sessie opslaan';
   newDraft();renderAll();window.scrollTo(0,0);
   showNext(next,data);
@@ -563,6 +578,15 @@ function drawChart(){
 if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(()=>{if(location.hash==='#dashboard')drawChart()});ro.observe($('#wchart'))}
 
 /* ---------- logboek ---------- */
+function renderPlan(){
+  const co=settings.coach;
+  $('#pcoach').innerHTML=co&&co.text?`<div class="card"><h3 style="font:800 22px/1.1 var(--cond);text-transform:uppercase">Advies van je coach</h3>${co.date?`<div class="mute">${esc(dshort(co.date))}</div>`:''}<p style="white-space:pre-wrap;margin:8px 0 0">${esc(co.text)}</p></div>`:'<div class="card mute">Nog geen advies. Plak een back-up in de chat met je coach en zet de nieuwe back-up terug bij Meer.</div>';
+  const ps=settings.plans||[];const cur=draft&&draft.planIdx!=null?draft.planIdx:0;
+  $('#plist').innerHTML=ps.length?ps.map((p,i)=>`<div class="card pl ${i===cur?'cur':''}"><div class="row"><h3 class="sp">Sessie ${i+1}${p.label?' · '+esc(p.label):''}</h3>${i===cur?'<span class="tag">in Log</span>':`<button class="btn sm pri" data-take="${i}">Overnemen</button>`}</div>
+   ${p.items.map(x=>`<div class="pli"><span>${esc(x.n)}</span><span class="mute">${x.s} × ${x.r}</span><b>${fmt(x.w)} kg</b></div>`).join('')}</div>`).join(''):'<div class="card mute">Geen geplande sessies. Gebruik "Stel sessie voor" in Log, of vraag je coach om een nieuwe planning.</div>';
+}
+function takePlan(i){const p=(settings.plans||[])[i];if(!p)return;openEx.clear();
+  draft={date:today(),knee:!!settings.kneeOk,warm:false,cardio:'',notes:'',planIdx:i,ex:p.items.map(x=>({n:x.n,w:x.w,s:x.s,r:x.r,done:[],res:null,manual:false}))};saveDraft();location.hash='#training';toast('Sessie '+(i+1)+' staat in Log')}
 function renderLog(){
   const s=sorted().reverse();
   $('#seslist').innerHTML=s.length?s.map(x=>`<details class="card ses"><summary><b>${esc(dshort(x.date))}</b><span class="mute sp">${esc(x.label||x.ex.map(e=>e.n).slice(0,3).join(', ')+(x.ex.length>3?'…':''))}</span><span class="tag">${x.ex.length}</span></summary>
@@ -610,13 +634,13 @@ function renderSettings(){
 }
 
 /* ---------- routing ---------- */
-const TITLES={training:['Log',''],dashboard:['Dashboard','Progressie, frequentie en records.'],logboek:['Logboek','Al je sessies, met export voor trainingslog.md.'],instellingen:['Instellingen','Blessurestatus, rusttimer en back-up.']};
+const TITLES={training:['Log',''],plan:['Plan','Je komende sessies en advies.'],dashboard:['Dashboard','Progressie, frequentie en records.'],logboek:['Logboek','Al je sessies, met export voor trainingslog.md.'],instellingen:['Instellingen','Blessurestatus, rusttimer en back-up.']};
 function route(){
   let v=location.hash.slice(1);if(!TITLES[v])v='training';
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   curView=v;$('#hsub').textContent=TITLES[v][1];$('#hprog').style.display=v==='training'?'':'none';
-  if(v==='dashboard')renderDash();if(v==='logboek')renderLog();if(v==='instellingen')renderSettings();if(v==='training')renderTraining();
+  if(v==='plan')renderPlan();if(v==='dashboard')renderDash();if(v==='logboek')renderLog();if(v==='instellingen')renderSettings();if(v==='training')renderTraining();
 }
 function renderAll(){route()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
@@ -638,6 +662,8 @@ document.addEventListener('click',async ev=>{
   if(d.del){const i=+d.del;const e=draft.ex[i];openSheet(`<h3>${esc(e.n)} verwijderen uit deze sessie?</h3><div class="row" style="margin-top:14px"><button class="btn acc" data-delok="${i}">Verwijderen</button><button class="btn" data-close>Annuleren</button></div>`);return}
   if(d.delok){openEx.clear();draft.ex.splice(+d.delok,1);saveDraft();closeSheet();renderTraining();return}
   if(d.ph){if(d.ph==='1'){await saveSettings({physioGreen:true,physioAsked:today()});toast('Top! Beenwerk mag weer in het voorstel')}else await saveSettings({physioAsked:today()});renderPhysio();return}
+  if(d.take!=null){const i=+d.take;if(draft&&draft.ex.some(e=>e.done.some(x=>x!=null))){openSheet(`<h3>Je hebt al sets afgevinkt. Toch sessie ${i+1} overnemen?</h3><div class="row" style="margin-top:14px"><button class="btn acc" data-takeok="${i}">Overnemen</button><button class="btn" data-close>Annuleren</button></div>`)}else takePlan(i);return}
+  if(d.takeok!=null){closeSheet();takePlan(+d.takeok);return}
   if(d.mon){selMonth=d.mon;renderMonth();return}
   if(d.per){period=d.per;ls.set('period',period);renderDash();return}
   if(d.ex!=null&&b.classList.contains('mini')){selEx=d.ex;ls.set('selEx',selEx);renderDash();$('#wtitle').scrollIntoView({behavior:'smooth'});return}
