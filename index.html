@@ -158,6 +158,8 @@ pre{background:var(--soft);border-radius:4px;padding:12px;white-space:pre-wrap;f
       <label class="sp">Datum<input type="date" id="d-date"></label>
     </div>
   </div>
+  <div id="planinfo"></div>
+  <div id="coach"></div>
   <div id="warm"></div>
   <div id="exlist"></div>
   <div class="row" style="margin:6px 0 12px">
@@ -286,7 +288,7 @@ function status(cls,m){const s=$('#status');s.className='st '+cls;s.querySelecto
 /* ---------- draft ---------- */
 function newDraft(){
   openEx.clear();
-  const plan=(settings.plan&&settings.plan.length)?settings.plan:[];
+  const plan=(settings.plans&&settings.plans.length&&settings.plans[0].items)?settings.plans[0].items:(settings.plan&&settings.plan.length)?settings.plan:[];
   draft={date:today(),knee:!!settings.kneeOk,warm:false,cardio:'',notes:'',ex:plan.map(p=>({n:p.n,w:p.w,s:p.s,r:p.r,done:[],res:null,manual:false}))};
   saveDraft();
 }
@@ -304,6 +306,8 @@ function renderTraining(){
   $('#d-cardio').value=draft.cardio;$('#d-notes').value=draft.notes;
   $('#warm').innerHTML=draft.knee?`<div class="card ex ${draft.warm?'done':''}"><div class="exr"><button class="cb ${draft.warm?'on':''}" id="d-warm" aria-label="Warming-up afvinken"></button><span class="exn">Fietsen<small>warming-up</small></span><span class="exw">5 min</span></div></div>`:'';
   renderPhysio();
+  const ps=settings.plans||[];$('#planinfo').innerHTML=ps.length?`<div class="card row" style="padding:10px 14px"><span class="sp">Geplande sessie 1 van ${ps.length}${ps[0].label?' · '+esc(ps[0].label):''}</span><button class="btn sm" id="showPlans">Bekijk planning</button></div>`:'';
+  const co=settings.coach;$('#coach').innerHTML=co&&co.text?`<details class="card"><summary style="cursor:pointer;min-height:32px;font-weight:600">Advies van je coach${co.date?' ('+esc(dshort(co.date))+')':''}</summary><p style="white-space:pre-wrap;margin:8px 0 0">${esc(co.text)}</p></details>`:'';
   const L=$('#exlist');
   if(!draft.ex.length){L.innerHTML=`<div class="card mute">Nog geen oefeningen. ${loaded?'Voeg er een toe.':'Plan wordt geladen…'}</div>`}
   else L.innerHTML=draft.ex.map((e,i)=>exCard(e,i)).join('');
@@ -423,7 +427,7 @@ async function saveSession(){
   const btn=$('#saveSes');btn.disabled=true;btn.textContent='Opslaan…';
   const next=suggest(draft.ex.map(e=>({n:e.n,w:e.w,s:e.s,r:e.r,res:e.res||(e.done.some(x=>x!=null)?'fail':null)})));
   await putSession(newId(draft.date),data);
-  await saveSettings({plan:next});
+  if(settings.plans&&settings.plans.length){const rest=settings.plans.slice(1);await saveSettings({plans:rest,plan:rest.length?rest[0].items:next})}else await saveSettings({plan:next});
   btn.disabled=false;btn.textContent='Sessie opslaan';
   newDraft();renderAll();window.scrollTo(0,0);
   showNext(next,data);
@@ -661,6 +665,7 @@ document.addEventListener('click',async ev=>{
       ${pr.items.map(p=>`<div class="card" style="margin:6px 0;padding:12px 14px"><div class="row"><b class="sp" style="font-size:18px">${esc(p.n)}</b><span class="exw">${fmt(p.w)} kg</span></div><div class="mute">${p.s} × ${p.r} · ${esc(p.why)}</div></div>`).join('')}
       <div class="row" style="margin-top:12px"><button class="btn acc" id="useProp">Gebruik dit voorstel</button><span class="sp"></span><button class="btn" data-close>Sluiten</button></div>
       ${draft.ex.some(e=>e.done.some(x=>x!=null))?'<p class="mute">Let op: je afgevinkte sets van nu worden dan gewist.</p>':''}`);break}
+    case 'showPlans':{const ps=settings.plans||[];openSheet(`<h2 style="margin-top:0">Planning</h2>${ps.map((p,i)=>`<div class="card" style="margin:6px 0;padding:12px 14px"><b>Sessie ${i+1}${p.label?' · '+esc(p.label):''}</b>${p.items.map(x=>`<div class="row" style="font-size:15px"><span class="sp">${esc(x.n)}</span><span class="mute">${x.s}×${x.r}</span><b style="min-width:64px;text-align:right">${fmt(x.w)} kg</b></div>`).join('')}</div>`).join('')}<button class="btn" data-close>Sluiten</button>`);break}
     case 'useProp':{const it=(window._pr||[]).map(({n,w,s,r})=>({n,w,s,r}));if(it.length){await saveSettings({plan:it});newDraft();closeSheet();renderTraining();toast('Voorstel staat klaar')}break}
     case 'saveSes':saveSession();break;
     case 'exportBtn':openSheet(`<h2 style="margin-top:0">Exporteren</h2><p class="mute">Volledige log in het formaat van trainingslog.md.</p><pre id="extxt">${esc(fullTxt())}</pre><div class="row"><button class="btn pri" data-copy="extxt">Kopieer alles</button><button class="btn" data-dl>Download .md</button><span class="sp"></span><button class="btn" data-close>Sluiten</button></div>`);break;
@@ -671,7 +676,7 @@ document.addEventListener('click',async ev=>{
     case 'c-add':{const n=$('#c-name').value.trim();if(!n)return;const c=(settings.custom||[]).filter(x=>x.n!==n);c.push({n,cat:$('#c-cat').value});$('#c-name').value='';await saveSettings({custom:c});renderSettings();break}
     case 'bkCopy':copyText(JSON.stringify({sessions,settings},null,1));break;
     case 'bkOpen':openSheet(`<h2 style="margin-top:0">Back-up terugzetten</h2><p class="mute">Plak een eerder gekopieerde back-up. Sessies met dezelfde id worden overschreven, andere blijven staan.</p><textarea id="bk-in" style="min-height:160px"></textarea><div class="row" style="margin-top:8px"><button class="btn pri" id="bkGo">Terugzetten</button><button class="btn" data-close>Annuleren</button></div>`);break;
-    case 'bkGo':{try{const o=JSON.parse($('#bk-in').value);for(const s of o.sessions||[]){const {id,...rest}=s;if(id&&rest.date&&Array.isArray(rest.ex))await putSession(id,rest)}if(o.settings)await saveSettings(o.settings);closeSheet();renderAll();toast('Back-up teruggezet')}catch(e){toast('Dat is geen geldige back-up')}break}
+    case 'bkGo':{try{const o=JSON.parse($('#bk-in').value);for(const s of o.sessions||[]){const {id,...rest}=s;if(id&&rest.date&&Array.isArray(rest.ex))await putSession(id,rest)}if(o.settings)await saveSettings(o.settings);if(!draft||!draft.ex.some(e=>e.done.some(x=>x!=null)))newDraft();closeSheet();renderAll();toast('Back-up teruggezet')}catch(e){toast('Dat is geen geldige back-up')}break}
   }
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSheet()});
